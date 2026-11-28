@@ -1,0 +1,43 @@
+﻿<%- include('../partials/head', { title }) %>
+<body class="login-body">
+<main class="login-shell">
+  <section class="login-visual">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span><%= appName %></span>
+    </a>
+    <h1>每一笔结果，<br>都有迹可循。</h1>
+    <p>查单、验签、回调、重试。所有关键动作都会落库，出问题时不需要靠猜。</p>
+    <ul class="login-points">
+      <li>订单状态与回调状态分离，避免“已付款但业务未收到”</li>
+      <li>RSA2 验签 + 金额比对，拒绝伪造通知</li>
+      <li>按订单追溯每一次查询与 HTTP 投递</li>
+    </ul>
+    <div class="login-visual-foot">QINGYU PAY · <%= currentYear %></div>
+  </section>
+
+  <section class="login-form-wrap">
+    <h2>登录商家后台</h2>
+    <p>使用部署时配置的管理员账号访问。</p>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } %>
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <label class="field">
+        <span class="field-label">管理员账号</span>
+        <input type="text" name="username" required autocomplete="username" autofocus>
+      </label>
+      <label class="field">
+        <span class="field-label">密码</span>
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">进入后台</button>
+    </form>
+    <p class="login-note">会话保存在服务进程内存中，重启服务或到期后需要重新登录。生产环境请通过 HTTPS 访问，并修改默认密码。</p>
+    <p class="login-home"><a href="/">← 返回收银台</a></p>
+  </section>
+</main>
+</body>
+</html>

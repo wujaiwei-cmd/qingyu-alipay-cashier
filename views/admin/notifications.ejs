@@ -1,0 +1,86 @@
+﻿<%- include('../partials/head', { title }) %>
+<body class="admin-body">
+<div class="admin-shell">
+  <%- include('partials/sidebar') %>
+  <div class="admin-main">
+    <%- include('partials/topbar') %>
+    <main class="admin-content">
+      <div class="page-head">
+        <div>
+          <span class="page-kicker">Webhooks</span>
+          <h1>回调记录</h1>
+          <p>向商户服务发送的支付结果通知，含每次 HTTP 尝试。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary btn-sm" href="/admin/logs?tab=queries">查单日志</a>
+        </div>
+      </div>
+
+      <div class="flash-stack"><%- include('../partials/flash') %></div>
+
+      <section class="stat-grid" aria-label="回调统计">
+        <article class="stat-card green"><div class="stat-label">已送达</div><div class="stat-value"><%= stats.success || 0 %><span class="unit">条</span></div><div class="stat-sub">HTTP 2xx</div></article>
+        <article class="stat-card amber"><div class="stat-label">待投递</div><div class="stat-value"><%= stats.pending || 0 %><span class="unit">条</span></div><div class="stat-sub">含自动重试中的记录</div></article>
+        <article class="stat-card red"><div class="stat-label">投递失败</div><div class="stat-value"><%= stats.failed || 0 %><span class="unit">条</span></div><div class="stat-sub">达到重试上限，可手动重发</div></article>
+        <article class="stat-card"><div class="stat-label">未配置</div><div class="stat-value"><%= stats.skipped || 0 %><span class="unit">条</span></div><div class="stat-sub">请配置 MERCHANT_NOTIFY_URL</div></article>
+      </section>
+
+      <section class="panel">
+        <div class="filter-bar">
+          <div class="filter-tabs" aria-label="回调状态筛选">
+            <%
+              const tabs = [['', '全部'], ['success', '已送达'], ['pending', '待投递 / 重试中'], ['failed', '失败'], ['skipped', '未配置']];
+            %>
+            <% tabs.forEach(([key, label]) => { %>
+              <a class="filter-tab <%= filters.status === key ? 'active' : '' %>"
+                 href="<%= buildUrl('/admin/notifications', { status: key }) %>"><%= label %></a>
+            <% }) %>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="/admin/orders?status=paid">查看已支付订单</a>
+        </div>
+
+        <% if (result.items.length === 0) { %>
+          <div class="empty"><strong>没有匹配的回调记录</strong>支付成功或失败后，系统会自动为订单创建回调。</div>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>#</th><th>订单</th><th>事件</th><th>状态</th><th>尝试</th><th>HTTP</th><th>更新时间</th><th></th></tr></thead>
+              <tbody>
+                <% result.items.forEach((n) => { %>
+                  <tr>
+                    <td class="mono"><%= n.id %></td>
+                    <td>
+                      <a class="primary-cell" href="/admin/orders/<%= n.order_no %>"><%= n.order_no %></a>
+                      <span class="sub-cell"><%= truncate(n.subject || '', 30) %></span>
+                    </td>
+                    <td><%= eventLabel(n.event_type) %></td>
+                    <td><span class="badge <%= notifyStatusClass(n.status) %>"><%= notifyStatusLabel(n.status) %></span></td>
+                    <td><%= n.attempt_count %></td>
+                    <td class="mono"><%= n.last_http_status || '—' %></td>
+                    <td class="nowrap"><%= formatDateTime(n.updated_at) %></td>
+                    <td><a class="btn btn-secondary btn-sm" href="/admin/notifications/<%= n.id %>">详情</a></td>
+                  </tr>
+                  <% if (n.last_error) { %>
+                    <tr><td colspan="8" style="padding-top:0;border-bottom:1px solid #eef3f9"><span class="meta-note">最近错误：<%= n.last_error %></span></td></tr>
+                  <% } %>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+
+        <div class="result-meta">
+          <span>第 <%= result.page %> / <%= result.pages %> 页 · 共 <%= result.total %> 条</span>
+          <%- include('../partials/pagination', {
+            result,
+            base: '/admin/notifications',
+            params: { status: filters.status }
+          }) %>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

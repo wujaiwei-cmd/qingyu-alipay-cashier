@@ -1,0 +1,15 @@
+<%- include('partials/head', { title }) %>
+<body class="public-body">
+<%- include('partials/public-nav') %>
+<main class="error-wrap">
+  <div class="error-code">ERROR / <%= status %></div>
+  <h1><%= title %></h1>
+  <p><%= message %></p>
+  <div class="status-actions" style="justify-content:center">
+    <a class="btn btn-primary" href="/">返回收银台</a>
+    <a class="btn btn-secondary" href="/admin">商家后台</a>
+  </div>
+</main>
+<%- include('partials/public-footer') %>
+</body>
+</html>

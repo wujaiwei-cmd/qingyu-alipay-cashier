@@ -1,0 +1,178 @@
+﻿<%- include('../partials/head', { title }) %>
+<body class="admin-body">
+<div class="admin-shell">
+  <%- include('partials/sidebar') %>
+  <div class="admin-main">
+    <%- include('partials/topbar') %>
+    <main class="admin-content">
+      <div class="page-head">
+        <div>
+          <span class="page-kicker">Overview</span>
+          <h1>运营概览</h1>
+          <p>支付状态、回调健康度与最近订单，一屏掌握。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary btn-sm" href="/admin/orders?status=pending">查看待支付</a>
+          <a class="btn btn-primary btn-sm" href="/admin/notifications?status=failed">处理回调异常</a>
+        </div>
+      </div>
+
+      <% if (demoMode) { %>
+        <div class="mode-banner"><strong>模拟模式</strong> 当前不会发生真实扣款。切换真实收款请配置 <span class="inline-code">PAYMENT_MODE=alipay</span> 后重启。</div>
+      <% } %>
+      <div class="flash-stack"><%- include('../partials/flash') %></div>
+
+      <section class="stat-grid" aria-label="关键指标">
+        <article class="stat-card green">
+          <div class="stat-label">今日成交额</div>
+          <div class="stat-value"><span class="unit">¥</span><%= formatMoney(data.today.amount) %></div>
+          <div class="stat-sub">今日已支付 <%= data.today.count %> 笔</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">累计成交额</div>
+          <div class="stat-value"><span class="unit">¥</span><%= formatMoney(data.totalRevenue) %></div>
+          <div class="stat-sub">累计已支付 <%= data.paid %> 笔</div>
+        </article>
+        <article class="stat-card amber">
+          <div class="stat-label">待支付订单</div>
+          <div class="stat-value"><%= data.status.pending?.count || 0 %><span class="unit">笔</span></div>
+          <div class="stat-sub"><%= data.dueCount %> 笔已到查单时间</div>
+        </article>
+        <article class="stat-card red">
+          <div class="stat-label">回调异常</div>
+          <div class="stat-value"><%= data.notificationStats.failed || 0 %><span class="unit">条</span></div>
+          <div class="stat-sub"><%= data.notificationStats.pending || 0 %> 条待投递 · 共 <%= data.notificationStats.success || 0 %> 条成功</div>
+        </article>
+      </section>
+
+      <div class="dashboard-grid">
+        <div class="stack">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>最近订单</h2>
+                <p>最新 8 笔，含查单与回调状态</p>
+              </div>
+              <a class="panel-link" href="/admin/orders">全部订单 →</a>
+            </div>
+            <% if (data.recentOrders.length === 0) { %>
+              <div class="empty"><strong>还没有订单</strong>打开收银台创建第一笔演示订单。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>订单</th><th>金额</th><th>状态</th><th>回调</th><th>创建时间</th></tr></thead>
+                  <tbody>
+                    <% data.recentOrders.forEach((o) => { %>
+                      <tr>
+                        <td>
+                          <a class="primary-cell" href="/admin/orders/<%= o.order_no %>"><%= o.order_no %></a>
+                          <span class="sub-cell"><%= truncate(o.subject, 28) %></span>
+                        </td>
+                        <td class="money">¥<%= formatMoney(o.amount_cents) %></td>
+                        <td><span class="badge <%= statusClass(o.status) %>"><%= statusLabel(o.status) %></span></td>
+                        <td>
+                          <% if (o.latest_notify_status) { %>
+                            <span class="badge <%= notifyStatusClass(o.latest_notify_status) %>"><%= notifyStatusLabel(o.latest_notify_status) %></span>
+                          <% } else { %>
+                            <span class="mini-count">—</span>
+                          <% } %>
+                        </td>
+                        <td class="nowrap"><%= formatDateTime(o.created_at) %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>最近回调</h2>
+                <p>发往商户服务的 HTTP 投递记录</p>
+              </div>
+              <a class="panel-link" href="/admin/notifications">全部回调 →</a>
+            </div>
+            <% if (data.recentNotifications.length === 0) { %>
+              <div class="empty"><strong>还没有回调</strong>订单支付成功或失败后会自动生成。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>订单</th><th>事件</th><th>状态</th><th>尝试</th><th>更新时间</th></tr></thead>
+                  <tbody>
+                    <% data.recentNotifications.forEach((n) => { %>
+                      <tr>
+                        <td><a class="primary-cell" href="/admin/notifications/<%= n.id %>"><%= n.order_no %></a></td>
+                        <td><%= eventLabel(n.event_type) %></td>
+                        <td><span class="badge <%= notifyStatusClass(n.status) %>"><%= notifyStatusLabel(n.status) %></span></td>
+                        <td><%= n.attempt_count %></td>
+                        <td class="nowrap"><%= formatDateTime(n.updated_at) %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+        </div>
+
+        <aside class="stack">
+          <section class="panel">
+            <div class="panel-head"><div><h2>订单状态分布</h2><p>全部 <%= data.totalOrders %> 笔订单</p></div></div>
+            <div class="panel-body">
+              <div class="ratio-ring">
+                <div class="ring" style="--p: <%= paidRate %>"><strong><%= paidRate %>%</strong></div>
+                <div class="ring-label"><strong>支付完成率</strong>已支付 <%= data.paid %> / <%= data.totalOrders %> 笔</div>
+              </div>
+              <div class="distribution">
+                <%
+                  const dist = [
+                    ['paid', '已支付', 'paid'],
+                    ['pending', '待支付', ''],
+                    ['failed', '支付失败', 'failed'],
+                    ['expired', '已超时', 'expired'],
+                  ];
+                %>
+                <% dist.forEach(([key, label, cls]) => { %>
+                  <% const count = data.status[key]?.count || 0; const pct = data.totalOrders ? Math.round(count / data.totalOrders * 100) : 0; %>
+                  <div class="dist-row">
+                    <div class="dist-top"><span><%= label %></span><span><%= count %> 笔 · <%= pct %>%</span></div>
+                    <div class="dist-bar"><div class="dist-fill <%= cls %>" style="width: <%= pct %>%"></div></div>
+                  </div>
+                <% }) %>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>系统状态</h2><p>当前运行参数</p></div></div>
+            <div class="panel-body">
+              <div class="ops-list">
+                <div class="ops-item"><span class="ops-label">支付模式</span><span class="ops-value"><%= demoMode ? '本地模拟' : '支付宝官方' %></span></div>
+                <div class="ops-item"><span class="ops-label">收银产品</span><span class="ops-value"><%= runtime?.product || '—' %></span></div>
+                <div class="ops-item"><span class="ops-label">查单间隔</span><span class="ops-value"><%= runtime?.pollingMs ? Math.round(runtime.pollingMs / 1000) + ' 秒' : '—' %></span></div>
+                <div class="ops-item"><span class="ops-label">回调地址</span><span class="ops-value code"><%= runtime?.webhook || '未配置' %></span></div>
+                <div class="ops-item"><span class="ops-label">最近查单</span><span class="ops-value"><%= data.lastQuery ? formatDateTime(data.lastQuery.created_at) : '暂无' %></span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div><h2>排查入口</h2><p>常用操作</p></div></div>
+            <div class="panel-body">
+              <div class="action-stack">
+                <a class="btn btn-secondary btn-sm" href="/admin/logs?tab=queries">查看查单日志</a>
+                <a class="btn btn-secondary btn-sm" href="/admin/logs?tab=inbound">查看异步通知</a>
+                <a class="btn btn-secondary btn-sm" href="/healthz" target="_blank" rel="noopener">健康检查</a>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

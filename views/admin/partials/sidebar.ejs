@@ -1,0 +1,53 @@
+﻿<%
+  const isDashboard = currentPath === '/admin' || currentPath === '/admin/';
+  const isOrders = currentPath.startsWith('/admin/orders');
+  const isNotifications = currentPath.startsWith('/admin/notifications');
+  const isLogs = currentPath.startsWith('/admin/logs');
+%>
+<aside class="sidebar" data-sidebar aria-label="后台导航">
+  <a class="sidebar-brand" href="/admin">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span><%= appName %></span>
+  </a>
+  <div class="sidebar-section-label">工作台</div>
+  <nav class="sidebar-nav">
+    <a class="sidebar-link <%= isDashboard ? 'active' : '' %>" href="/admin" <%= isDashboard ? 'aria-current="page"' : '' %>>
+      <span class="sidebar-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </span>
+      运营概览
+    </a>
+    <a class="sidebar-link <%= isOrders ? 'active' : '' %>" href="/admin/orders" <%= isOrders ? 'aria-current="page"' : '' %>>
+      <span class="sidebar-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg>
+      </span>
+      订单管理
+    </a>
+    <a class="sidebar-link <%= isNotifications ? 'active' : '' %>" href="/admin/notifications" <%= isNotifications ? 'aria-current="page"' : '' %>>
+      <span class="sidebar-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+      </span>
+      回调记录
+    </a>
+    <a class="sidebar-link <%= isLogs ? 'active' : '' %>" href="/admin/logs" <%= isLogs ? 'aria-current="page"' : '' %>>
+      <span class="sidebar-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+      </span>
+      运行日志
+    </a>
+  </nav>
+  <div class="sidebar-section-label">快捷入口</div>
+  <nav class="sidebar-nav">
+    <a class="sidebar-link" href="/" target="_blank" rel="noopener">
+      <span class="sidebar-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+      </span>
+      查看收银台
+    </a>
+  </nav>
+  <div class="sidebar-foot">
+    <strong><%= demoMode ? '本地模拟模式' : '支付宝正式模式' %></strong>
+    <%= demoMode ? '不会产生真实扣款' : 'RSA2 · 官方开放接口' %>
+  </div>
+</aside>
+<div class="sidebar-backdrop" data-sidebar-backdrop></div>

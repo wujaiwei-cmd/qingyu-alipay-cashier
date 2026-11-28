@@ -1,0 +1,108 @@
+<%- include('partials/head', { title }) %>
+<body class="public-body">
+<% if (demoMode) { %>
+  <div class="demo-strip">本地演示环境 · 使用模拟收银台，不会发生真实扣款 · 后台账号见安装指南</div>
+<% } %>
+<%- include('partials/public-nav') %>
+
+<main class="home-wrap">
+  <section class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="eyebrow-dot"></span>支付宝官方开放接口</span>
+      <h1 class="hero-title">收款这件事，<br><span class="accent">清楚、可靠、可追溯。</span></h1>
+      <p class="hero-lead">用户点击“去付款”后进入支付宝官方收银台。系统在服务端定时查单、校验异步通知，并把最终结果可靠地回调给你的业务服务。</p>
+
+      <ul class="feature-list">
+        <li><span class="feature-check">✓</span><span>官方电脑 / 手机网站支付，不经过任何资金二清或代收通道</span></li>
+        <li><span class="feature-check">✓</span><span>定时轮询 + 异步通知双通道确认，状态只认验签结果</span></li>
+        <li><span class="feature-check">✓</span><span>商户回调自动重试、逐次留痕，后台可手动重查与重发</span></li>
+      </ul>
+
+      <div class="trust-row" aria-label="安全特性">
+        <span class="trust-chip">RSA2 验签</span>
+        <span class="trust-chip">金额二次校验</span>
+        <span class="trust-chip">回调幂等</span>
+        <span class="trust-chip">完整审计日志</span>
+      </div>
+    </div>
+
+    <div class="checkout-card">
+      <div class="card-head">
+        <div>
+          <h2>确认订单</h2>
+          <p>付款将跳转至支付宝官方页面完成</p>
+        </div>
+        <span class="secure-badge">安全支付</span>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-error" role="alert"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/checkout" class="checkout-form" data-checkout-form autocomplete="off">
+        <label class="field">
+          <span class="field-label">商品名称 <small>最多 64 字</small></span>
+          <input type="text" name="subject" value="<%= subject %>" maxlength="64" required
+                 placeholder="例如：青屿会员 · 月度">
+        </label>
+
+        <label class="field">
+          <span class="field-label">支付金额 <small>单位：人民币元</small></span>
+          <span class="amount-wrap">
+            <span class="currency">¥</span>
+            <input type="text" name="amount" value="<%= amount %>" inputmode="decimal"
+                   pattern="\d{1,6}(\.\d{1,2})?" maxlength="9" required
+                   aria-describedby="amount-hint">
+          </span>
+        </label>
+
+        <div class="preset-row" aria-label="快捷金额">
+          <button type="button" class="preset <%= amount === '9.90' ? 'active' : '' %>" data-amount-preset="9.90">¥9.90</button>
+          <button type="button" class="preset <%= amount === '99.00' ? 'active' : '' %>" data-amount-preset="99.00">¥99.00</button>
+          <button type="button" class="preset <%= amount === '299.00' ? 'active' : '' %>" data-amount-preset="299.00">¥299.00</button>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block">
+          去付款
+          <span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="form-note" id="amount-hint">
+          单笔限额 ¥<%= maxAmount %>。点击后跳转支付宝，<strong>在本站不会采集银行卡或支付密码。</strong>
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <section class="flow-section" aria-labelledby="flow-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="flow-title">一笔付款，四道确认</h2>
+        <p>不是“页面说成功就算成功”，而是用可验证的服务端结果驱动订单状态。</p>
+      </div>
+    </div>
+    <div class="flow-grid">
+      <article class="flow-card">
+        <span class="flow-index">01</span>
+        <h3>创建订单并跳转</h3>
+        <p>服务端生成唯一 out_trade_no，签名后跳转支付宝官方收银台。浏览器无法篡改金额或订单号。</p>
+      </article>
+      <article class="flow-card">
+        <span class="flow-index">02</span>
+        <h3>定时查单 + 异步通知</h3>
+        <p>后台按设定间隔调用 alipay.trade.query；同时接收支付宝异步通知，两条通道都做 RSA2 验签和金额比对。</p>
+      </article>
+      <article class="flow-card">
+        <span class="flow-index">03</span>
+        <h3>回调你的服务</h3>
+        <p>状态变更与回调记录同事务落库，再以 HMAC 签名 POST 到指定地址；非 2xx 自动退避重试。</p>
+      </article>
+    </div>
+    <p class="compliance-note">
+      <strong>合规边界：</strong>本系统仅接入支付宝官方“电脑网站支付 / 手机网站支付”。支付宝开放平台没有“向客户发起转账到银行卡收款”的收款产品，本系统也不提供个人转账代收、银行卡代收或跑分能力。请使用已签约的支付宝商户应用，并遵守支付宝开放平台规则与当地支付监管要求。
+    </p>
+  </section>
+</main>
+
+<%- include('partials/public-footer') %>
+</body>
+</html>

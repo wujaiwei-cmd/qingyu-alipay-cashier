@@ -1,0 +1,236 @@
+<%- include('../partials/head', { title }) %>
+<%
+  const o = detail.order;
+  const latest = latestNotify;
+%>
+<body class="admin-body">
+<div class="admin-shell">
+  <%- include('partials/sidebar') %>
+  <div class="admin-main">
+    <%- include('partials/topbar') %>
+    <main class="admin-content">
+      <a class="back-link" href="/admin/orders">← 返回订单列表</a>
+      <div class="page-head">
+        <div>
+          <span class="page-kicker">Order detail</span>
+          <h1>订单详情</h1>
+          <p class="mono"><%= o.order_no %></p>
+        </div>
+        <div class="page-actions">
+          <form method="post" action="/admin/orders/<%= o.order_no %>/requery" data-confirm="立即调用支付宝查单接口并更新订单状态？">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary btn-sm">手动重查</button>
+          </form>
+          <% if (latest) { %>
+            <form method="post" action="/admin/orders/<%= o.order_no %>/notify" data-confirm="重新向商户服务投递最新回调？">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-secondary btn-sm">重发回调</button>
+            </form>
+          <% } %>
+          <a class="btn btn-secondary btn-sm" href="<%= publicUrl %>" target="_blank" rel="noopener">用户状态页 ↗</a>
+        </div>
+      </div>
+
+      <div class="flash-stack"><%- include('../partials/flash') %></div>
+      <% if (o.last_error) { %>
+        <div class="alert alert-warning"><strong>最近一次错误：</strong><%= o.last_error %></div>
+      <% } %>
+
+      <div class="detail-layout">
+        <div class="detail-main">
+          <section class="order-hero">
+            <div class="order-hero-top">
+              <span class="badge <%= statusClass(o.status) %>"><%= statusLabel(o.status) %></span>
+              <span class="hero-meta mono"><%= o.order_no %></span>
+            </div>
+            <h2><%= o.subject %></h2>
+            <div class="subject">创建于 <%= formatDateTime(o.created_at) %> · <%= o.provider === 'alipay-mock' ? '本地模拟渠道' : '支付宝官方渠道' %></div>
+            <div class="amount"><small>¥</small><%= formatMoney(o.amount_cents) %></div>
+            <div class="hero-meta">支付截止 <%= formatDateTime(o.expires_at) %><% if (o.paid_at) { %> · 支付时间 <%= formatDateTime(o.paid_at) %><% } %></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-title">
+              <h2>主动查询记录</h2>
+              <span>共 <%= detail.queries.length %> 条（最多展示 100 条）</span>
+            </div>
+            <% if (detail.queries.length === 0) { %>
+              <div class="empty">还没有查询记录。付款后后台会自动查单，也可点击“手动重查”。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>#</th><th>来源</th><th>渠道状态</th><th>耗时</th><th>时间</th><th>结果 / 错误</th></tr></thead>
+                  <tbody>
+                    <% detail.queries.forEach((q) => { %>
+                      <tr>
+                        <td class="mono"><%= q.attempt_no %></td>
+                        <td><%= sourceLabel(q.source) %></td>
+                        <td>
+                          <span class="mono"><%= q.provider_status || q.provider_code || '—' %></span>
+                          <% if (q.trade_no) { %><span class="sub-cell mono"><%= q.trade_no %></span><% } %>
+                        </td>
+                        <td class="nowrap"><%= q.duration_ms != null ? q.duration_ms + ' ms' : '—' %></td>
+                        <td class="nowrap"><%= formatDateTime(q.created_at) %></td>
+                        <td>
+                          <% if (q.error) { %>
+                            <span style="color:var(--danger)"><%= truncate(q.error, 70) %></span>
+                          <% } else { %>
+                            <span class="badge <%= q.provider_status === 'TRADE_SUCCESS' || q.provider_status === 'TRADE_FINISHED' ? 'status-paid' : (q.provider_status === 'TRADE_CLOSED' ? 'status-failed' : 'status-pending') %>"><%= q.provider_status || 'OK' %></span>
+                          <% } %>
+                        </td>
+                      </tr>
+                      <% if (q.raw_response) { %>
+                        <tr>
+                          <td colspan="6" style="padding-top:0;border-bottom:1px solid #eef3f9">
+                            <details class="raw"><summary>查看原始响应</summary><pre><%= q.raw_response %></pre></details>
+                          </td>
+                        </tr>
+                      <% } %>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+
+          <section class="panel">
+            <div class="section-title">
+              <h2>商户回调</h2>
+              <span>发往 MERCHANT_NOTIFY_URL</span>
+            </div>
+            <% if (detail.outbound.length === 0) { %>
+              <div class="empty">尚无回调。订单支付成功或失败后自动生成。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>事件</th><th>状态</th><th>尝试</th><th>HTTP</th><th>下次重试</th><th>更新时间</th><th></th></tr></thead>
+                  <tbody>
+                    <% detail.outbound.forEach((n) => { %>
+                      <tr>
+                        <td><%= eventLabel(n.event_type) %><span class="sub-cell mono"><%= n.event_id %></span></td>
+                        <td><span class="badge <%= notifyStatusClass(n.status) %>"><%= notifyStatusLabel(n.status) %></span></td>
+                        <td class="nowrap"><%= n.attempt_count %> / <%= webhookMaxAttempts %></td>
+                        <td class="mono"><%= n.last_http_status || '—' %></td>
+                        <td class="nowrap"><%= ['success', 'skipped'].includes(n.status) ? '—' : (n.status === 'failed' ? '已停止' : formatDateTime(n.next_attempt_at)) %></td>
+                        <td class="nowrap"><%= formatDateTime(n.updated_at) %></td>
+                        <td class="nowrap"><a class="btn btn-secondary btn-sm" href="/admin/notifications/<%= n.id %>">详情</a></td>
+                      </tr>
+                      <% if (n.last_error) { %>
+                        <tr><td colspan="7" style="padding-top:0;border-bottom:1px solid #eef3f9"><span class="meta-note">最近错误：<%= n.last_error %></span></td></tr>
+                      <% } %>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+
+          <section class="panel">
+            <div class="section-title">
+              <h2>支付宝异步通知</h2>
+              <span>含验签失败与被拒绝的记录</span>
+            </div>
+            <% if (detail.inbound.length === 0) { %>
+              <div class="empty">尚未收到异步通知。系统仍会通过定时查单确认结果。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>时间</th><th>验签</th><th>交易状态</th><th>处理结果</th><th>原因</th><th>来源 IP</th></tr></thead>
+                  <tbody>
+                    <% detail.inbound.forEach((n) => { %>
+                      <tr>
+                        <td class="nowrap"><%= formatDateTime(n.created_at) %></td>
+                        <td><span class="badge <%= n.verified ? 'status-paid' : 'status-failed' %>"><%= n.verified ? '通过' : '拒绝' %></span></td>
+                        <td class="mono"><%= n.trade_status || '—' %></td>
+                        <td><%= n.processing_result || '—' %></td>
+                        <td><%= truncate(n.reason || '—', 50) %></td>
+                        <td class="mono"><%= n.remote_ip || '—' %></td>
+                      </tr>
+                      <% if (n.raw_body) { %>
+                        <tr><td colspan="6" style="padding-top:0;border-bottom:1px solid #eef3f9">
+                          <details class="raw"><summary>查看通知原文</summary><pre><%= jsonPretty(n.raw_body) %></pre></details>
+                        </td></tr>
+                      <% } %>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+
+          <section class="panel">
+            <div class="section-title"><h2>审计日志</h2><span>后台与系统关键动作</span></div>
+            <% if (detail.audit.length === 0) { %>
+              <div class="empty">暂无审计记录。</div>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>详情</th><th>IP</th></tr></thead>
+                  <tbody>
+                    <% detail.audit.forEach((a) => { %>
+                      <tr>
+                        <td class="nowrap"><%= formatDateTime(a.created_at) %></td>
+                        <td><%= a.actor %></td>
+                        <td class="mono"><%= a.action %></td>
+                        <td><%= truncate(a.detail_json || '—', 70) %></td>
+                        <td class="mono"><%= a.ip || '—' %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+        </div>
+
+        <aside class="detail-aside">
+          <section class="panel">
+            <div class="section-title"><h2>订单信息</h2></div>
+            <div class="panel-body">
+              <dl class="summary-grid">
+                <div class="summary-item"><dt>内部订单号</dt><dd class="mono"><%= o.order_no %></dd></div>
+                <div class="summary-item"><dt>支付宝交易号</dt><dd class="mono"><%= o.provider_trade_no || '—' %></dd></div>
+                <div class="summary-item"><dt>买家 ID</dt><dd class="mono"><%= o.buyer_id || '—' %></dd></div>
+                <div class="summary-item"><dt>查单次数</dt><dd><%= o.query_attempts %> 次</dd></div>
+                <div class="summary-item"><dt>最近查单</dt><dd><%= formatDateTime(o.last_query_at) %></dd></div>
+                <div class="summary-item"><dt>支付时间</dt><dd><%= formatDateTime(o.paid_at) %></dd></div>
+                <div class="summary-item"><dt>关闭时间</dt><dd><%= formatDateTime(o.closed_at) %></dd></div>
+                <div class="summary-item"><dt>回调状态</dt><dd><%= latest ? notifyStatusLabel(latest.status) : '—' %></dd></div>
+              </dl>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-title"><h2>快捷操作</h2></div>
+            <div class="panel-body">
+              <div class="action-stack">
+                <form method="post" action="/admin/orders/<%= o.order_no %>/requery" data-confirm="立即调用支付宝查单接口并更新订单状态？">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-primary">手动重查支付宝</button>
+                </form>
+                <% if (latest) { %>
+                  <form method="post" action="/admin/orders/<%= o.order_no %>/notify" data-confirm="重新向商户服务投递最新回调？">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-secondary">重发最新回调</button>
+                  </form>
+                <% } %>
+                <a class="btn btn-secondary" href="/admin/logs?tab=queries&order_no=<%= encodeURIComponent(o.order_no) %>">按订单查日志</a>
+              </div>
+              <p class="meta-note" style="margin:12px 0 0">手动重查会真实调用支付渠道；若订单已支付，只返回已有结果，不会重复扣款。</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="section-title"><h2>合规提示</h2></div>
+            <div class="panel-body">
+              <div class="callout">仅支持支付宝官方收银产品。不要将个人转账、银行卡转账截图当作支付成功依据；系统不会识别此类凭证。</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

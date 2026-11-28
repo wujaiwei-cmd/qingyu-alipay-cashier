@@ -1,0 +1,11 @@
+﻿<% if (result.pages > 1) { %>
+  <nav class="pagination" aria-label="分页">
+    <a class="<%= result.page <= 1 ? 'disabled' : '' %>"
+       href="<%= result.page <= 1 ? '#' : buildUrl(base, Object.assign({}, params, { page: result.page - 1 })) %>"
+       <%= result.page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' %>>上一页</a>
+    <span>第 <%= result.page %> / <%= result.pages %> 页 · 共 <%= result.total %> 条</span>
+    <a class="<%= result.page >= result.pages ? 'disabled' : '' %>"
+       href="<%= result.page >= result.pages ? '#' : buildUrl(base, Object.assign({}, params, { page: result.page + 1 })) %>"
+       <%= result.page >= result.pages ? 'aria-disabled="true" tabindex="-1"' : '' %>>下一页</a>
+  </nav>
+<% } %>

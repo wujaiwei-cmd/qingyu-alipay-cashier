@@ -1,0 +1,25 @@
+{
+  "name": "qingyu-alipay-cashier",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "基于支付宝官方电脑/手机网站支付的收银、轮询查单与商户回调系统",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "init-db": "node scripts/init-db.js",
+    "demo:receiver": "node demo/callback-receiver.js",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "check": "node --check src/server.js"
+  },
+  "dependencies": {
+    "alipay-sdk": "^4.10.0",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,14 @@
+﻿<header class="site-header">
+  <a class="brand" href="/" aria-label="<%= appName %>首页">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span><%= appName %></span>
+  </a>
+  <nav class="site-nav" aria-label="主导航">
+    <% if (demoMode) { %>
+      <span class="env-pill env-demo">本地演示</span>
+    <% } else { %>
+      <span class="env-pill env-live">正式收款</span>
+    <% } %>
+    <a class="nav-link admin-enter" href="/admin">商家后台</a>
+  </nav>
+</header>

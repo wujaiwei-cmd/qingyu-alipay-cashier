@@ -1,0 +1,92 @@
+﻿<%- include('../partials/head', { title }) %>
+<body class="admin-body">
+<div class="admin-shell">
+  <%- include('partials/sidebar') %>
+  <div class="admin-main">
+    <%- include('partials/topbar') %>
+    <main class="admin-content">
+      <div class="page-head">
+        <div>
+          <span class="page-kicker">Orders</span>
+          <h1>订单列表</h1>
+          <p>共 <%= result.total %> 笔订单。状态只由服务端查单或验签通知推进。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary btn-sm" href="/admin/logs?tab=queries">查单日志</a>
+          <a class="btn btn-primary btn-sm" href="/" target="_blank" rel="noopener">创建演示订单</a>
+        </div>
+      </div>
+
+      <div class="flash-stack"><%- include('../partials/flash') %></div>
+
+      <section class="panel">
+        <div class="filter-bar">
+          <div class="filter-tabs" aria-label="状态筛选">
+            <%
+              const tabs = [['', '全部'], ['pending', '待支付'], ['paid', '已支付'], ['failed', '支付失败'], ['expired', '已超时']];
+            %>
+            <% tabs.forEach(([key, label]) => { %>
+              <a class="filter-tab <%= filters.status === key ? 'active' : '' %>"
+                 href="<%= buildUrl('/admin/orders', { status: key, q: filters.q }) %>"><%= label %></a>
+            <% }) %>
+          </div>
+          <form class="search-form" method="get" action="/admin/orders" role="search">
+            <% if (filters.status) { %><input type="hidden" name="status" value="<%= filters.status %>"><% } %>
+            <input type="search" name="q" value="<%= filters.q %>" placeholder="订单号 / 商品 / 交易号" maxlength="80" aria-label="搜索订单">
+            <button type="submit" class="btn btn-secondary">搜索</button>
+            <% if (filters.q) { %><a class="btn btn-ghost btn-sm" href="<%= buildUrl('/admin/orders', { status: filters.status }) %>">清除</a><% } %>
+          </form>
+        </div>
+
+        <% if (result.items.length === 0) { %>
+          <div class="empty">
+            <strong>没有匹配的订单</strong>
+            调整筛选条件，或从收银台下单后再回来。
+          </div>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>订单</th><th>金额</th><th>状态</th><th>查单</th><th>商户回调</th><th>创建时间</th><th></th></tr>
+              </thead>
+              <tbody>
+                <% result.items.forEach((o) => { %>
+                  <tr>
+                    <td>
+                      <a class="primary-cell" href="/admin/orders/<%= o.order_no %>"><%= o.order_no %></a>
+                      <span class="sub-cell"><%= truncate(o.subject, 34) %></span>
+                    </td>
+                    <td class="money">¥<%= formatMoney(o.amount_cents) %></td>
+                    <td><span class="badge <%= statusClass(o.status) %>"><%= statusLabel(o.status) %></span></td>
+                    <td><%= o.query_attempts %> 次<span class="sub-cell"><%= o.last_query_at ? formatDateTime(o.last_query_at) : '尚未查单' %></span></td>
+                    <td>
+                      <% if (o.latest_notify_status) { %>
+                        <span class="badge <%= notifyStatusClass(o.latest_notify_status) %>"><%= notifyStatusLabel(o.latest_notify_status) %></span>
+                      <% } else { %>
+                        <span class="mini-count">—</span>
+                      <% } %>
+                    </td>
+                    <td class="nowrap"><%= formatDateTime(o.created_at) %></td>
+                    <td><a class="btn btn-secondary btn-sm" href="/admin/orders/<%= o.order_no %>">详情</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+
+        <div class="result-meta">
+          <span>第 <%= result.page %> / <%= result.pages %> 页 · 共 <%= result.total %> 条</span>
+          <%- include('../partials/pagination', {
+            result,
+            base: '/admin/orders',
+            params: { status: filters.status, q: filters.q }
+          }) %>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

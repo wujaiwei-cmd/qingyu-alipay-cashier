@@ -1,0 +1,168 @@
+<%- include('partials/head', { title }) %>
+<%
+  const isPaid = order.status === 'paid';
+  const isFinal = ['paid', 'failed', 'expired', 'closed'].includes(order.status);
+  const notifyStatus = latestNotify ? latestNotify.status : null;
+  const statusTitle = {
+    pending: '等待支付结果',
+    paid: '支付成功',
+    failed: '支付未完成',
+    expired: '订单已超时',
+    closed: '订单已关闭',
+  }[order.status] || '订单状态';
+  const statusSubtitle = {
+    pending: '完成支付宝付款后，本页会自动更新，无需手动刷新。',
+    paid: '支付宝已确认收款，系统正在把结果通知给商户服务。',
+    failed: '支付宝交易已关闭，请重新下单或更换支付方式。',
+    expired: '订单已超过支付时限，请重新下单获取新的支付链接。',
+    closed: '该订单已关闭，无法继续支付。',
+  }[order.status] || '';
+  const step2Class = isPaid ? 'done' : (isFinal ? 'failed' : 'active');
+  const step3Class = (isPaid || isFinal) ? 'done' : '';
+  const step4Class = notifyStatus === 'success'
+    ? 'done'
+    : (notifyStatus === 'failed' ? 'failed' : (['pending', 'delivering'].includes(notifyStatus) ? 'active' : ''));
+  const notifyCopy = notifyStatus === 'success'
+    ? '商户服务已确认收到结果。'
+    : notifyStatus === 'pending'
+      ? '支付结果已生成，正在等待投递。'
+      : notifyStatus === 'delivering'
+        ? '正在向商户服务投递结果。'
+        : notifyStatus === 'failed'
+          ? '最近一次投递失败，系统会按退避策略自动重试。'
+          : notifyStatus === 'skipped'
+            ? '未配置商户回调地址，结果已保存在系统后台。'
+            : (isPaid ? '回调记录生成中。' : '支付成功后将自动发送给商户服务。');
+%>
+<body class="public-body">
+<%- include('partials/public-nav') %>
+
+<main class="status-wrap" data-status-root data-order-no="<%= order.order_no %>" data-token="<%= token %>"
+      data-initial-status="<%= order.status %>" data-initial-notify="<%= latestNotify ? latestNotify.status : '' %>" data-poll-url="/api/orders/<%= order.order_no %>/status">
+  <div class="status-layout">
+    <section class="status-card" aria-labelledby="status-title">
+      <div class="status-hero">
+        <div class="status-orb <%= order.status %>" data-status-orb aria-hidden="true"></div>
+        <span class="status-pill status-<%= order.status %>" data-status-pill><%= statusLabel(order.status) %></span>
+        <h1 id="status-title" data-status-title><%= statusTitle %></h1>
+        <p data-status-subtitle><%= statusSubtitle %></p>
+        <div class="status-amount"><small>¥</small><%= formatMoney(order.amount_cents) %></div>
+        <div class="amount-caption"><%= order.subject %></div>
+      </div>
+
+      <div class="status-body">
+        <% if (payError) { %>
+          <div class="alert alert-warning">无法重新打开支付页面，订单可能已超时或支付渠道暂时不可用。请返回首页重新下单。</div>
+        <% } %>
+
+        <ol class="timeline" aria-label="支付流程">
+          <li class="timeline-step done">
+            <span class="timeline-dot">✓</span>
+            <span class="timeline-label">订单已创建</span>
+            <span class="timeline-hint"><%= formatDateTime(order.created_at) %></span>
+          </li>
+          <li class="timeline-step <%= step2Class %>">
+            <span class="timeline-dot"><%= step2Class === 'done' ? '✓' : '2' %></span>
+            <span class="timeline-label">支付宝付款</span>
+            <span class="timeline-hint"><%= isPaid ? '已完成' : (isFinal ? '未完成' : '等待中') %></span>
+          </li>
+          <li class="timeline-step <%= step3Class %>">
+            <span class="timeline-dot"><%= step3Class === 'done' ? '✓' : '3' %></span>
+            <span class="timeline-label">服务端确认</span>
+            <span class="timeline-hint"><%= isPaid ? '已确认' : (isFinal ? '已结束' : '待查单') %></span>
+          </li>
+          <li class="timeline-step <%= step4Class %>">
+            <span class="timeline-dot"><%= step4Class === 'done' ? '✓' : '4' %></span>
+            <span class="timeline-label">商户通知</span>
+            <span class="timeline-hint"><%= notifyStatus === 'success' ? '已送达' : (isPaid ? '处理中' : '待发送') %></span>
+          </li>
+        </ol>
+
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>订单号</dt>
+            <dd class="mono"><%= order.order_no %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>支付渠道</dt>
+            <dd><%= isMock ? '支付宝（本地模拟）' : '支付宝官方收银台' %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>创建时间</dt>
+            <dd><%= formatDateTime(order.created_at) %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>支付截止</dt>
+            <dd><%= formatDateTime(order.expires_at) %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>支付宝交易号</dt>
+            <dd class="mono"><%= order.provider_trade_no || '—' %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>支付时间</dt>
+            <dd><%= formatDateTime(order.paid_at) %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>服务端查单次数</dt>
+            <dd><span data-query-count><%= order.query_attempts %></span> 次 · 最近 <%= formatDateTime(order.last_query_at) %></dd>
+          </div>
+          <div class="detail-item">
+            <dt>最近查询结果</dt>
+            <dd><%= order.status === 'paid' ? '支付成功' : (order.status === 'failed' ? '交易关闭' : (order.status === 'expired' ? '超时未支付' : (order.last_error ? '查询异常' : '待支付'))) %></dd>
+          </div>
+        </dl>
+
+        <div class="notify-box">
+          <span class="notify-icon" aria-hidden="true">↗</span>
+          <div>
+            <h3>商户结果通知：<span class="badge <%= latestNotify ? notifyStatusClass(latestNotify.status) : 'status-pending' %>" data-notify-status><%= latestNotify ? notifyStatusLabel(latestNotify.status) : '等待结果' %></span></h3>
+            <p data-notify-copy><%= notifyCopy %></p>
+          </div>
+        </div>
+
+        <div class="status-actions">
+          <% if (canPay) { %>
+            <a class="btn btn-primary" href="/order/<%= order.order_no %>/pay?token=<%= encodeURIComponent(token) %>">继续支付</a>
+            <% if (isMock) { %>
+              <a class="btn btn-secondary" href="/mock/cashier/<%= order.order_no %>?token=<%= encodeURIComponent(token) %>">打开模拟收银台</a>
+            <% } %>
+          <% } else if (order.status !== 'paid') { %>
+            <a class="btn btn-primary" href="/">重新下单</a>
+          <% } %>
+          <a class="btn btn-secondary" href="/">返回首页</a>
+        </div>
+
+        <% if (!isFinal) { %>
+          <p class="auto-refresh"><span class="live-dot"></span><span data-refresh-note>每 2.5 秒自动更新一次，请保持本页打开。</span></p>
+        <% } else { %>
+          <p class="auto-refresh"><span class="live-dot" style="background:#8a99ad;box-shadow:none"></span>本页状态已最终确认。</p>
+        <% } %>
+      </div>
+    </section>
+
+    <aside class="status-aside">
+      <div class="aside-card">
+        <div class="brand-line"><span class="mini-logo" aria-hidden="true"></span>结果如何被确认？</div>
+        <p>系统只接受两种支付结果：带 RSA2 验签的支付宝异步通知，以及服务端主动调用查单接口返回的成功状态。浏览器地址栏参数不会改变订单。</p>
+      </div>
+      <div class="aside-card">
+        <h3>需要帮助？</h3>
+        <p>请向商家提供订单号。不要向任何人透露支付密码、短信验证码或银行卡信息。</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy="<%= order.order_no %>">复制订单号</button>
+      </div>
+      <div class="aside-card">
+        <h3>支付安全</h3>
+        <ul>
+          <li>付款在支付宝官方页面完成</li>
+          <li>本站不接触银行卡与支付密码</li>
+          <li>验签失败的通知会被拒绝并记录</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('partials/public-footer') %>
+</body>
+</html>

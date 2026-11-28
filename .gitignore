@@ -1,0 +1,35 @@
+﻿# dependencies
+node_modules/
+.pnpm-store/
+.npm-cache/
+
+# local configuration and credentials
+.env
+.env.*
+!.env.example
+secrets/*
+!secrets/.gitkeep
+*.pem
+*.key
+
+# runtime data and logs
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+
+# demo artifacts
+demo/received.jsonl
+demo/received.json
+dist/
+*.zip
+
+# tooling
+coverage/
+test-results/
+*.tmp
+.DS_Store
+Thumbs.db

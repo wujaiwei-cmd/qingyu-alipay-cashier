@@ -1,0 +1,120 @@
+﻿<%- include('../partials/head', { title }) %>
+<body class="admin-body">
+<div class="admin-shell">
+  <%- include('partials/sidebar') %>
+  <div class="admin-main">
+    <%- include('partials/topbar') %>
+    <main class="admin-content">
+      <div class="page-head">
+        <div>
+          <span class="page-kicker">Logs</span>
+          <h1>运行日志</h1>
+          <p>查单请求、支付宝异步通知与后台审计。原始报文可展开查看。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary btn-sm" href="/admin/orders">订单列表</a>
+        </div>
+      </div>
+
+      <div class="flash-stack"><%- include('../partials/flash') %></div>
+
+      <section class="panel">
+        <div class="filter-bar">
+          <div class="filter-tabs" aria-label="日志类型">
+            <a class="filter-tab <%= tab === 'queries' ? 'active' : '' %>" href="<%= buildUrl('/admin/logs', { tab: 'queries', order_no: filters.orderNo }) %>">查单日志</a>
+            <a class="filter-tab <%= tab === 'inbound' ? 'active' : '' %>" href="<%= buildUrl('/admin/logs', { tab: 'inbound', order_no: filters.orderNo }) %>">支付宝通知</a>
+            <a class="filter-tab <%= tab === 'audit' ? 'active' : '' %>" href="<%= buildUrl('/admin/logs', { tab: 'audit', order_no: filters.orderNo }) %>">审计日志</a>
+          </div>
+          <form class="search-form" method="get" action="/admin/logs" role="search">
+            <input type="hidden" name="tab" value="<%= tab %>">
+            <input type="search" name="order_no" value="<%= filters.orderNo %>" placeholder="按订单号过滤" maxlength="64" aria-label="按订单号过滤">
+            <button type="submit" class="btn btn-secondary">筛选</button>
+            <% if (filters.orderNo) { %><a class="btn btn-ghost btn-sm" href="<%= buildUrl('/admin/logs', { tab }) %>">清除</a><% } %>
+          </form>
+        </div>
+
+        <% if (result.items.length === 0) { %>
+          <div class="empty"><strong>暂无日志</strong><%= filters.orderNo ? '该订单没有匹配记录。' : '产生交易后，这里会自动记录。' %></div>
+        <% } else if (tab === 'queries') { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>时间</th><th>订单</th><th>来源</th><th>渠道状态</th><th>代码</th><th>耗时</th><th>错误</th></tr></thead>
+              <tbody>
+                <% result.items.forEach((q) => { %>
+                  <tr>
+                    <td class="nowrap"><%= formatDateTime(q.created_at) %></td>
+                    <td><a class="primary-cell" href="/admin/orders/<%= q.order_no %>"><%= q.order_no %></a><span class="sub-cell"><%= truncate(q.subject || '', 26) %></span></td>
+                    <td><%= sourceLabel(q.source) %></td>
+                    <td class="mono"><%= q.provider_status || '—' %></td>
+                    <td class="mono"><%= q.provider_code || '—' %></td>
+                    <td><%= q.duration_ms != null ? q.duration_ms + ' ms' : '—' %></td>
+                    <td><% if (q.error) { %><span style="color:var(--danger)"><%= truncate(q.error, 60) %></span><% } else { %>—<% } %></td>
+                  </tr>
+                  <% if (q.raw_response) { %>
+                    <tr><td colspan="7" style="padding-top:0;border-bottom:1px solid #eef3f9">
+                      <details class="raw"><summary>原始响应</summary><pre><%= q.raw_response %></pre></details>
+                    </td></tr>
+                  <% } %>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else if (tab === 'inbound') { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>时间</th><th>订单</th><th>验签</th><th>交易状态</th><th>处理结果</th><th>原因</th><th>IP</th></tr></thead>
+              <tbody>
+                <% result.items.forEach((n) => { %>
+                  <tr>
+                    <td class="nowrap"><%= formatDateTime(n.created_at) %></td>
+                    <td><% if (n.order_no) { %><a class="primary-cell" href="/admin/orders/<%= n.order_no %>"><%= n.order_no %></a><% } else { %>—<% } %></td>
+                    <td><span class="badge <%= n.verified ? 'status-paid' : 'status-failed' %>"><%= n.verified ? '通过' : '拒绝' %></span></td>
+                    <td class="mono"><%= n.trade_status || '—' %></td>
+                    <td><%= n.processing_result || '—' %></td>
+                    <td><%= truncate(n.reason || '—', 60) %></td>
+                    <td class="mono"><%= n.remote_ip || '—' %></td>
+                  </tr>
+                  <% if (n.raw_body) { %>
+                    <tr><td colspan="7" style="padding-top:0;border-bottom:1px solid #eef3f9">
+                      <details class="raw"><summary>通知原文</summary><pre><%= jsonPretty(n.raw_body) %></pre></details>
+                    </td></tr>
+                  <% } %>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>订单</th><th>详情</th><th>IP</th></tr></thead>
+              <tbody>
+                <% result.items.forEach((a) => { %>
+                  <tr>
+                    <td class="nowrap"><%= formatDateTime(a.created_at) %></td>
+                    <td><%= a.actor %></td>
+                    <td class="mono"><%= a.action %></td>
+                    <td><% if (a.order_no) { %><a class="primary-cell" href="/admin/orders/<%= a.order_no %>"><%= a.order_no %></a><% } else { %>—<% } %></td>
+                    <td><%= truncate(a.detail_json || '—', 80) %></td>
+                    <td class="mono"><%= a.ip || '—' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+
+        <div class="result-meta">
+          <span>第 <%= result.page %> / <%= result.pages %> 页 · 共 <%= result.total %> 条</span>
+          <%- include('../partials/pagination', {
+            result,
+            base: '/admin/logs',
+            params: { tab, order_no: filters.orderNo }
+          }) %>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
